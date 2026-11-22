@@ -18,6 +18,7 @@ enum Main {
   func applicationDidFinishLaunching(_ note: Notification) {
     item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     item.autosaveName = "joules"
+    item.button?.imagePosition = .imageLeading
 
     // Redraw the moment macOS says power changed, plus once a minute as a backstop.
     let ctx = Unmanaged.passUnretained(self).toOpaque()
@@ -35,8 +36,18 @@ enum Main {
 
   private func render() {
     let s = Battery.read()
-    let text = Format.menuText(s) ?? (s.hasBattery ? "\(s.percent)%" : "No battery")
-    item.button?.attributedTitle = NSAttributedString(string: text, attributes: [
+    guard let button = item.button else { return }
+    guard s.hasBattery else {
+      button.image = nil
+      button.attributedTitle = title("No battery")
+      return
+    }
+    button.image = Gauge.image(percent: s.percent, charging: s.charging, plugged: s.onAC, low: !s.onAC && s.percent <= 20)
+    button.attributedTitle = title(Format.menuText(s).map { " " + $0 } ?? "")
+  }
+
+  private func title(_ text: String) -> NSAttributedString {
+    NSAttributedString(string: text, attributes: [
       .font: NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .regular)])
   }
 }
