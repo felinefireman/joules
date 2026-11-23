@@ -1,5 +1,5 @@
 import AppKit
-import IOKit.ps
+import SwiftUI
 
 @main
 enum Main {
@@ -12,42 +12,57 @@ enum Main {
   }
 }
 
-@MainActor final class AppDelegate: NSObject, NSApplicationDelegate {
+@MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
+  private let monitor = Monitor()
   private var item: NSStatusItem!
+  private let popover = NSPopover()
 
   func applicationDidFinishLaunching(_ note: Notification) {
     item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     item.autosaveName = "joules"
+    item.button?.target = self
+    item.button?.action = #selector(toggle)
     item.button?.imagePosition = .imageLeading
 
-    // Redraw the moment macOS says power changed, plus once a minute as a backstop.
-    let ctx = Unmanaged.passUnretained(self).toOpaque()
-    if let src = IOPSNotificationCreateRunLoopSource({ ctx in
-      guard let ctx else { return }
-      let d = Unmanaged<AppDelegate>.fromOpaque(ctx).takeUnretainedValue()
-      MainActor.assumeIsolated { d.render() }
-    }, ctx)?.takeRetainedValue() {
-      CFRunLoopAddSource(CFRunLoopGetMain(), src, .commonModes)
-    }
-    let t = Timer(timeInterval: 60, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.render() } }
-    RunLoop.main.add(t, forMode: .common)
-    render()
+    let host = NSHostingController(rootView: Panel().environmentObject(monitor))
+    host.sizingOptions = .preferredContentSize
+    popover.contentViewController = host
+    popover.behavior = .transient
+    popover.delegate = self
+
+    monitor.onChange = { [weak self] in self?.render() }
+    monitor.start()
   }
 
   private func render() {
-    let s = Battery.read()
     guard let button = item.button else { return }
+    let s = monitor.now
+
     guard s.hasBattery else {
       button.image = nil
       button.attributedTitle = title("No battery")
       return
     }
-    button.image = Gauge.image(percent: s.percent, charging: s.charging, plugged: s.onAC, low: !s.onAC && s.percent <= 20)
+
+    button.image = Gauge.image(percent: s.percent, charging: s.state == .charging, plugged: s.onAC,
+                               low: !s.onAC && s.percent <= 20)
     button.attributedTitle = title(Format.menuText(s).map { " " + $0 } ?? "")
+    button.toolTip = "\(Format.headline(s)) · \(s.percent)%"
   }
 
-  private func title(_ text: String) -> NSAttributedString {
-    NSAttributedString(string: text, attributes: [
-      .font: NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .regular)])
+  private func title(_ s: String) -> NSAttributedString {
+    NSAttributedString(string: s, attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .regular)])
   }
+
+  @objc private func toggle() {
+    if popover.isShown { popover.performClose(nil); return }
+    guard let button = item.button else { return }
+    monitor.setFast(true)
+    monitor.refresh()
+    popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+    NSApp.activate(ignoringOtherApps: true)
+    popover.contentViewController?.view.window?.makeKey()
+  }
+
+  func popoverDidClose(_ note: Notification) { monitor.setFast(false) }
 }
