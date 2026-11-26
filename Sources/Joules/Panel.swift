@@ -1,9 +1,11 @@
 import AppKit
+import Charts
 import SwiftUI
 
-/// The popover: time, a segmented ThinkPad-style bar and the battery's details.
+/// The popover: time, a segmented ThinkPad-style bar, the battery's details and its history.
 struct Panel: View {
   @EnvironmentObject var monitor: Monitor
+  @AppStorage("rangeHours") private var rangeHours = 6
 
   private var s: Snapshot { monitor.now }
 
@@ -14,6 +16,8 @@ struct Panel: View {
         bar
         Divider()
         details
+        Divider()
+        history
       }
       Divider()
       HStack {
@@ -81,6 +85,61 @@ struct Panel: View {
     GridRow {
       Text(label).foregroundStyle(.secondary)
       Text(value).monospacedDigit()
+    }
+  }
+
+  private var history: some View {
+    let since = Date().addingTimeInterval(-Double(rangeHours) * 3600)
+    let points = monitor.samples.filter { $0.t >= since }
+    let watts = points.filter { $0.watts != nil }
+    return VStack(alignment: .leading, spacing: 6) {
+      HStack {
+        Text("History").font(.callout).foregroundStyle(.secondary)
+        Spacer()
+        Picker("Range", selection: $rangeHours) {
+          Text("1h").tag(1)
+          Text("6h").tag(6)
+          Text("24h").tag(24)
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .frame(width: 130)
+      }
+      if points.count < 2 {
+        Text("Collecting: one point a minute.")
+          .font(.caption).foregroundStyle(.secondary)
+          .frame(maxWidth: .infinity, minHeight: 90)
+      } else {
+        Chart(points) { p in
+          AreaMark(x: .value("Time", p.t), y: .value("Charge", p.pct))
+            .foregroundStyle(Color.green.opacity(0.18))
+          LineMark(x: .value("Time", p.t), y: .value("Charge", p.pct))
+            .foregroundStyle(Color.green)
+        }
+        .chartYScale(domain: 0...100)
+        .chartYAxis {
+          AxisMarks(values: [0, 50, 100]) { v in
+            AxisGridLine()
+            AxisValueLabel { Text("\(v.as(Int.self) ?? 0)%") }
+          }
+        }
+        .frame(height: 90)
+
+        Chart {
+          ForEach(watts) { p in
+            LineMark(x: .value("Time", p.t), y: .value("Watts", p.watts ?? 0))
+              .foregroundStyle(Color.orange)
+          }
+          RuleMark(y: .value("Zero", 0)).foregroundStyle(.secondary.opacity(0.4))
+        }
+        .chartYAxis {
+          AxisMarks(values: .automatic(desiredCount: 3)) { v in
+            AxisGridLine()
+            AxisValueLabel { Text("\(v.as(Int.self) ?? 0) W") }
+          }
+        }
+        .frame(height: 55)
+      }
     }
   }
 }
