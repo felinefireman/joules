@@ -1,17 +1,61 @@
 import Foundation
 
+enum Key {
+  static let display = "display"
+  static let timeStyle = "timeStyle"
+  static let range = "rangeHours"
+
+  static let defaults: [String: Any] = [
+    display: Display.gaugeTime.rawValue,
+    timeStyle: TimeStyle.words.rawValue,
+    range: 6,
+  ]
+}
+
+/// What sits in the menu bar.
+enum Display: String, CaseIterable, Identifiable {
+  case time, gaugeTime, gauge, gaugePercent
+  var id: String { rawValue }
+  var title: String {
+    switch self {
+    case .time: "Time only"
+    case .gaugeTime: "Gauge and time"
+    case .gauge: "Gauge only"
+    case .gaugePercent: "Gauge and percentage"
+    }
+  }
+}
+
+/// How the time reads: "2:41 left", the classic Mac OS X "(2:41)", or a bare "2:41".
+enum TimeStyle: String, CaseIterable, Identifiable {
+  case words, classic, bare
+  var id: String { rawValue }
+  var title: String {
+    switch self {
+    case .words: "2:41 left"
+    case .classic: "(2:41)"
+    case .bare: "2:41"
+    }
+  }
+}
+
 enum Format {
   static func hm(_ minutes: Int) -> String { String(format: "%d:%02d", minutes / 60, minutes % 60) }
 
   /// Menu bar text, or nil when there is no time to show (charged, or held while plugged in).
-  static func menuText(_ s: Snapshot) -> String? {
+  static func menuText(_ s: Snapshot, _ style: TimeStyle) -> String? {
     let minutes: Int?, suffix: String
     switch s.state {
     case .discharging: (minutes, suffix) = (s.minutesToEmpty, "left")
     case .charging: (minutes, suffix) = (s.minutesToFull, "to full")
     default: return nil
     }
-    return "\(minutes.map(hm) ?? "–:––") \(suffix)"
+    let time = minutes.map(hm) ?? "–:––"
+    switch style {
+    case .words: return "\(time) \(suffix)"
+    case .classic: return "(\(time))"
+    case .bare: return time
+    }
   }
 
   static func headline(_ s: Snapshot) -> String {

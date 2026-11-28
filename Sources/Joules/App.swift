@@ -18,13 +18,15 @@ enum Main {
   private let popover = NSPopover()
 
   func applicationDidFinishLaunching(_ note: Notification) {
+    UserDefaults.standard.register(defaults: Key.defaults)
+
     item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     item.autosaveName = "joules"
     item.button?.target = self
     item.button?.action = #selector(toggle)
     item.button?.imagePosition = .imageLeading
 
-    let host = NSHostingController(rootView: Panel().environmentObject(monitor))
+    let host = NSHostingController(rootView: Panel(ui: PanelState()).environmentObject(monitor))
     host.sizingOptions = .preferredContentSize
     popover.contentViewController = host
     popover.behavior = .transient
@@ -32,11 +34,17 @@ enum Main {
 
     monitor.onChange = { [weak self] in self?.render() }
     monitor.start()
+    NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
+      MainActor.assumeIsolated { self?.render() }
+    }
   }
 
   private func render() {
     guard let button = item.button else { return }
+    let d = UserDefaults.standard
     let s = monitor.now
+    let display = Display(rawValue: d.string(forKey: Key.display) ?? "") ?? .gaugeTime
+    let style = TimeStyle(rawValue: d.string(forKey: Key.timeStyle) ?? "") ?? .words
 
     guard s.hasBattery else {
       button.image = nil
@@ -44,9 +52,18 @@ enum Main {
       return
     }
 
-    button.image = Gauge.image(percent: s.percent, charging: s.state == .charging, plugged: s.onAC,
-                               low: !s.onAC && s.percent <= 20)
-    button.attributedTitle = title(Format.menuText(s).map { " " + $0 } ?? "")
+    let low = !s.onAC && s.percent <= 20
+    button.image = display == .time ? nil
+      : Gauge.image(percent: s.percent, charging: s.state == .charging, plugged: s.onAC, low: low)
+
+    let text: String?
+    switch display {
+    case .time: text = Format.menuText(s, style) ?? "\(s.percent)%"  // never empty, so it stays clickable
+    case .gaugeTime: text = Format.menuText(s, style)
+    case .gauge: text = nil
+    case .gaugePercent: text = "\(s.percent)%"
+    }
+    button.attributedTitle = title(text.map { button.image == nil ? $0 : " " + $0 } ?? "")
     button.toolTip = "\(Format.headline(s)) · \(s.percent)%"
   }
 

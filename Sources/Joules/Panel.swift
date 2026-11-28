@@ -1,11 +1,22 @@
 import AppKit
 import Charts
+import ServiceManagement
 import SwiftUI
 
-/// The popover: time, a segmented ThinkPad-style bar, the battery's details and its history.
+/// View state kept outside the view: the Command Line Tools have no plugin for SwiftUI's @State macro,
+/// so Joules builds without Xcode.
+final class PanelState: ObservableObject {
+  @Published var showSettings = false
+  @Published var openAtLogin = SMAppService.mainApp.status == .enabled
+}
+
+/// The popover: time, a segmented ThinkPad-style bar, battery details, history and settings.
 struct Panel: View {
   @EnvironmentObject var monitor: Monitor
-  @AppStorage("rangeHours") private var rangeHours = 6
+  @AppStorage(Key.display) private var display = Display.gaugeTime.rawValue
+  @AppStorage(Key.timeStyle) private var timeStyle = TimeStyle.words.rawValue
+  @AppStorage(Key.range) private var rangeHours = 6
+  @ObservedObject var ui: PanelState
 
   private var s: Snapshot { monitor.now }
 
@@ -20,6 +31,7 @@ struct Panel: View {
         history
       }
       Divider()
+      DisclosureGroup("Settings", isExpanded: $ui.showSettings) { settings.padding(.top, 8) }
       HStack {
         Button("Battery Settings…") {
           NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Battery-Settings.extension")!)
@@ -141,5 +153,23 @@ struct Panel: View {
         .frame(height: 55)
       }
     }
+  }
+
+  private var settings: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      Picker("Menu bar", selection: $display) {
+        ForEach(Display.allCases) { Text($0.title).tag($0.rawValue) }
+      }
+      Picker("Time", selection: $timeStyle) {
+        ForEach(TimeStyle.allCases) { Text($0.title).tag($0.rawValue) }
+      }
+      Toggle("Open at login", isOn: Binding(
+        get: { ui.openAtLogin },
+        set: { on in
+          if on { try? SMAppService.mainApp.register() } else { try? SMAppService.mainApp.unregister() }
+          ui.openAtLogin = SMAppService.mainApp.status == .enabled
+        }))
+    }
+    .font(.callout)
   }
 }
