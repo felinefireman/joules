@@ -46,6 +46,7 @@ struct Sample: Codable, Identifiable {
 
   func refresh() {
     let s = Battery.read()
+    Alerts.check(old: now, new: s)
     if s != now { now = s }
     record(s)
     onChange?()

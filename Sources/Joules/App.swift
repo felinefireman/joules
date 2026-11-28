@@ -37,6 +37,7 @@ enum Main {
     NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
       MainActor.assumeIsolated { self?.render() }
     }
+    if UserDefaults.standard.bool(forKey: Key.alertsOn) { Alerts.requestPermission() }
   }
 
   private func render() {
@@ -52,7 +53,7 @@ enum Main {
       return
     }
 
-    let low = !s.onAC && s.percent <= 20
+    let low = !s.onAC && s.percent <= d.integer(forKey: Key.alertLow)
     button.image = display == .time ? nil
       : Gauge.image(percent: s.percent, charging: s.state == .charging, plugged: s.onAC, low: low)
 

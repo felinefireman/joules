@@ -15,6 +15,10 @@ struct Panel: View {
   @EnvironmentObject var monitor: Monitor
   @AppStorage(Key.display) private var display = Display.gaugeTime.rawValue
   @AppStorage(Key.timeStyle) private var timeStyle = TimeStyle.words.rawValue
+  @AppStorage(Key.alertsOn) private var alertsOn = true
+  @AppStorage(Key.alertLow) private var alertLow = 20
+  @AppStorage(Key.alertCritical) private var alertCritical = 10
+  @AppStorage(Key.alertFull) private var alertFull = false
   @AppStorage(Key.range) private var rangeHours = 6
   @ObservedObject var ui: PanelState
 
@@ -61,8 +65,8 @@ struct Panel: View {
   }
 
   private var barColor: Color {
-    if !s.onAC && s.percent <= 10 { return .red }
-    if !s.onAC && s.percent <= 20 { return .orange }
+    if !s.onAC && s.percent <= alertCritical { return .red }
+    if !s.onAC && s.percent <= alertLow { return .orange }
     return .green
   }
 
@@ -162,6 +166,13 @@ struct Panel: View {
       }
       Picker("Time", selection: $timeStyle) {
         ForEach(TimeStyle.allCases) { Text($0.title).tag($0.rawValue) }
+      }
+      Toggle("Low battery alerts", isOn: $alertsOn)
+        .onChange(of: alertsOn) { _, on in if on { Alerts.requestPermission() } }
+      if alertsOn {
+        Stepper("Low at \(alertLow)%", value: $alertLow, in: 5...50, step: 5)
+        Stepper("Critical at \(alertCritical)%", value: $alertCritical, in: 1...30)
+        Toggle("Alert when charging finishes", isOn: $alertFull)
       }
       Toggle("Open at login", isOn: Binding(
         get: { ui.openAtLogin },

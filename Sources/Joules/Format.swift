@@ -3,11 +3,19 @@ import Foundation
 enum Key {
   static let display = "display"
   static let timeStyle = "timeStyle"
+  static let alertsOn = "alertsOn"
+  static let alertLow = "alertLow"
+  static let alertCritical = "alertCritical"
+  static let alertFull = "alertFull"
   static let range = "rangeHours"
 
   static let defaults: [String: Any] = [
     display: Display.gaugeTime.rawValue,
     timeStyle: TimeStyle.words.rawValue,
+    alertsOn: true,
+    alertLow: 20,
+    alertCritical: 10,
+    alertFull: false,
     range: 6,
   ]
 }
