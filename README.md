@@ -39,6 +39,8 @@ you'll see `–:––`.
 
 ## The popover
 
+<img src="docs/popover.png" alt="The Joules! popover: 2:36 to full, 24.1 W into the battery, 82% health, 301 cycles, and charge and power graphs" width="320">
+
 - charge as a ten-cell bar
 - watts going into or out of the battery, and what the adapter is rated for
 - health: what the battery holds when full now, against what it held new
