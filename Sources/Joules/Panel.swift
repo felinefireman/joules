@@ -13,7 +13,7 @@ final class PanelState: ObservableObject {
 /// The popover: time, a segmented ThinkPad-style bar, battery details, history and settings.
 struct Panel: View {
   @EnvironmentObject var monitor: Monitor
-  @AppStorage(Key.display) private var display = Display.gaugeTime.rawValue
+  @AppStorage(Key.display) private var display = Display.all.rawValue
   @AppStorage(Key.timeStyle) private var timeStyle = TimeStyle.words.rawValue
   @AppStorage(Key.alertsOn) private var alertsOn = true
   @AppStorage(Key.alertLow) private var alertLow = 20
@@ -161,6 +161,7 @@ struct Panel: View {
 
   private var settings: some View {
     VStack(alignment: .leading, spacing: 8) {
+      Button("Set up the menu bar again…") { SetupWindow.shared.show() }
       Picker("Menu bar", selection: $display) {
         ForEach(Display.allCases) { Text($0.title).tag($0.rawValue) }
       }

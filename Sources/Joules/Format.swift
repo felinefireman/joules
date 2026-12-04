@@ -8,9 +8,10 @@ enum Key {
   static let alertCritical = "alertCritical"
   static let alertFull = "alertFull"
   static let range = "rangeHours"
+  static let setupDone = "setupDone"
 
   static let defaults: [String: Any] = [
-    display: Display.gaugeTime.rawValue,
+    display: Display.all.rawValue,
     timeStyle: TimeStyle.words.rawValue,
     alertsOn: true,
     alertLow: 20,
@@ -22,10 +23,11 @@ enum Key {
 
 /// What sits in the menu bar.
 enum Display: String, CaseIterable, Identifiable {
-  case time, gaugeTime, gauge, gaugePercent
+  case all, time, gaugeTime, gauge, gaugePercent
   var id: String { rawValue }
   var title: String {
     switch self {
+    case .all: "Gauge, percentage and time"
     case .time: "Time only"
     case .gaugeTime: "Gauge and time"
     case .gauge: "Gauge only"

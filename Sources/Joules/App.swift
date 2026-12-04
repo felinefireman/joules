@@ -38,13 +38,14 @@ enum Main {
       MainActor.assumeIsolated { self?.render() }
     }
     if UserDefaults.standard.bool(forKey: Key.alertsOn) { Alerts.requestPermission() }
+    if !UserDefaults.standard.bool(forKey: Key.setupDone) { SetupWindow.shared.show() }
   }
 
   private func render() {
     guard let button = item.button else { return }
     let d = UserDefaults.standard
     let s = monitor.now
-    let display = Display(rawValue: d.string(forKey: Key.display) ?? "") ?? .gaugeTime
+    let display = Display(rawValue: d.string(forKey: Key.display) ?? "") ?? .all
     let style = TimeStyle(rawValue: d.string(forKey: Key.timeStyle) ?? "") ?? .words
 
     guard s.hasBattery else {
@@ -59,6 +60,7 @@ enum Main {
 
     let text: String?
     switch display {
+    case .all: text = "\(s.percent)%" + (Format.menuText(s, style).map { " " + $0 } ?? "")
     case .time: text = Format.menuText(s, style) ?? "\(s.percent)%"  // never empty, so it stays clickable
     case .gaugeTime: text = Format.menuText(s, style)
     case .gauge: text = nil
