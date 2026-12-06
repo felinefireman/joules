@@ -1,8 +1,6 @@
-// Draws Joules!'s artwork as 1-bit pixel art, System 7 style, and writes:
-//   docs/banner.png     the README header: a little Mac desktop with Joules! in the menu bar
-//   docs/icon.png       the app icon at 1024 px
+// Draws Joules!'s app icon as 1-bit pixel art and writes:
+//   docs/icon.png             the icon at 1024 px
 //   build/AppIcon.iconset/*   every size iconutil needs (scripts/art.sh turns it into the .icns)
-// Run:  swift scripts/art.swift   (from the repo root)
 import AppKit
 
 // MARK: canvas
@@ -72,83 +70,6 @@ func battery(level: Double, bolt: Bool) -> Canvas {
   return c
 }
 
-// MARK: Chicago-ish pixel font (5x7, drawn bold like Chicago by smearing one pixel right)
-
-let glyphs: [Character: [String]] = [
-  "J": ["..###", "...#.", "...#.", "...#.", "#..#.", "#..#.", ".##.."],
-  "o": [".....", ".....", ".###.", "#...#", "#...#", "#...#", ".###."],
-  "u": [".....", ".....", "#...#", "#...#", "#...#", "#..##", ".##.#"],
-  "l": [".##..", "..#..", "..#..", "..#..", "..#..", "..#..", ".###."],
-  "e": [".....", ".....", ".###.", "#...#", "#####", "#....", ".###."],
-  "s": [".....", ".....", ".####", "#....", ".###.", "....#", "####."],
-  "f": ["..##.", ".#..#", ".#...", "###..", ".#...", ".#...", ".#..."],
-  "t": [".#...", ".#...", "###..", ".#...", ".#...", ".#..#", "..##."],
-  "!": ["..#..", "..#..", "..#..", "..#..", "..#..", ".....", "..#.."],
-  "(": ["...#.", "..#..", ".#...", ".#...", ".#...", "..#..", "...#."],
-  ")": [".#...", "..#..", "...#.", "...#.", "...#.", "..#..", ".#..."],
-  ":": [".....", ".....", ".#...", ".....", ".....", ".#...", "....."],
-  "0": [".###.", "#...#", "#..##", "#.#.#", "##..#", "#...#", ".###."],
-  "1": ["..#..", ".##..", "..#..", "..#..", "..#..", "..#..", ".###."],
-  "2": [".###.", "#...#", "....#", "...#.", "..#..", ".#...", "#####"],
-  "4": ["...#.", "..##.", ".#.#.", "#..#.", "#####", "...#.", "...#."],
-  " ": [".....", ".....", ".....", ".....", ".....", ".....", "....."],
-]
-
-func textWidth(_ s: String, scale: Int = 1) -> Int { s.count * 7 * scale - scale }
-
-func text(_ c: inout Canvas, _ s: String, _ x: Int, _ y: Int, scale: Int = 1) {
-  var cx = x
-  for ch in s {
-    guard let g = glyphs[ch] else { cx += 7 * scale; continue }
-    let bold = g.map { row -> String in
-      let a = Array(row)
-      return String((0..<6).map { i in (i < 5 && a[i] == "#") || (i > 0 && a[i - 1] == "#") ? "#" : " " })
-    }
-    c.stamp(bold, cx, y, scale: scale)
-    cx += 7 * scale
-  }
-}
-
-// MARK: banner: a tiny Mac desktop with Joules! in the menu bar and its window open
-
-func banner() -> Canvas {
-  var c = Canvas(256, 104, fill: .white)
-  c.dither(0, 12, 256, 92)
-  // menu bar
-  c.rect(0, 0, 256, 12, .white); c.rect(0, 12, 256, 1, .black)
-  c.stamp([
-    ".############.  ",
-    "#............#  ",
-    "#.#######....###",
-    "#.#######....###",
-    "#.#######....###",
-    "#.#######....###",
-    "#............#  ",
-    ".############.  ",
-  ], 192, 2)
-  text(&c, "(2:41)", 212, 3)
-  // rounded screen corners, like the old compact Macs
-  for (x, y) in [(0, 0), (1, 0), (0, 1), (255, 0), (254, 0), (255, 1), (0, 103), (1, 103), (0, 102), (255, 103), (254, 103), (255, 102)] { c[x, y] = .black }
-
-  // window with a 1 px drop shadow
-  let (wx, wy, ww, wh) = (36, 26, 184, 66)
-  c.rect(wx + 1, wy + 1, ww, wh, .black)
-  c.rect(wx, wy, ww, wh, .white); c.frame(wx, wy, ww, wh)
-  // title bar: stripes, close box, title
-  for j in stride(from: wy + 3, to: wy + 11, by: 2) { c.rect(wx + 2, j, ww - 4, 1, .black) }
-  c.rect(wx, wy + 12, ww, 1, .black)
-  c.rect(wx + 8, wy + 2, 11, 9, .white); c.frame(wx + 9, wy + 3, 9, 7)
-  let title = "Joules!", tw = textWidth(title)
-  c.rect(wx + (ww - tw) / 2 - 5, wy + 2, tw + 10, 9, .white)
-  text(&c, title, wx + (ww - tw) / 2, wy + 3)
-  // content: the big battery and the time
-  let big = battery(level: 0.43, bolt: true)
-  c.stamp(big.rows(), wx + 14, wy + 27, scale: 2)
-  text(&c, "2:41", wx + 92, wy + 24, scale: 3)
-  text(&c, "to full", wx + 94, wy + 52)
-  return c
-}
-
 extension Canvas {
   /// Back to sprite rows, so a canvas can be stamped into another one.
   func rows() -> [String] {
@@ -178,17 +99,6 @@ func iconImage(size: Int) -> NSImage {
 
 // MARK: output
 
-func png(_ c: Canvas, scale: Int) -> Data {
-  let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: c.w * scale, pixelsHigh: c.h * scale, bitsPerSample: 8,
-                             samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
-  for y in 0..<(c.h * scale) { for x in 0..<(c.w * scale) {
-    let ink = c[x / scale, y / scale]
-    let v: CGFloat = ink == .black ? 0 : 1
-    rep.setColor(NSColor(deviceRed: v, green: v, blue: v, alpha: ink == .clear ? 0 : 1), atX: x, y: y)
-  } }
-  return rep.representation(using: .png, properties: [:])!
-}
-
 func png(_ img: NSImage, size: Int) -> Data {
   let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: size, pixelsHigh: size, bitsPerSample: 8, samplesPerPixel: 4,
                              hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
@@ -202,7 +112,6 @@ func png(_ img: NSImage, size: Int) -> Data {
 
 let fm = FileManager.default
 try fm.createDirectory(atPath: "docs", withIntermediateDirectories: true)
-try png(banner(), scale: 4).write(to: URL(fileURLWithPath: "docs/banner.png"))
 try png(iconImage(size: 1024), size: 1024).write(to: URL(fileURLWithPath: "docs/icon.png"))
 let set = "build/AppIcon.iconset"
 try? fm.removeItem(atPath: set)
@@ -211,4 +120,4 @@ for base in [16, 32, 128, 256, 512] {
   try png(iconImage(size: base), size: base).write(to: URL(fileURLWithPath: "\(set)/icon_\(base)x\(base).png"))
   try png(iconImage(size: base * 2), size: base * 2).write(to: URL(fileURLWithPath: "\(set)/icon_\(base)x\(base)@2x.png"))
 }
-print("wrote docs/banner.png, docs/icon.png, \(set)")
+print("wrote docs/icon.png, \(set)")
