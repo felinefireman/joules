@@ -19,6 +19,26 @@ enum AppleBattery {
                            kCFPreferencesCurrentUser, kCFPreferencesCurrentHost) as? Bool
   }
 
+  /// Flips the same switch System Settings does. Control Center only reads it at launch, so it
+  /// is restarted (launchd brings it straight back; the menu bar icons blink once).
+  static func setIconShown(_ on: Bool) {
+    write("NSStatusItem VisibleCC Battery", on, host: kCFPreferencesAnyHost)
+  }
+
+  static func setPercentShown(_ on: Bool) {
+    write("BatteryShowPercentage", on, host: kCFPreferencesCurrentHost)
+  }
+
+  private static func write(_ key: String, _ value: Bool, host: CFString) {
+    let domain = "com.apple.controlcenter" as CFString
+    CFPreferencesSetValue(key as CFString, value as CFBoolean, domain, kCFPreferencesCurrentUser, host)
+    CFPreferencesSynchronize(domain, kCFPreferencesCurrentUser, host)
+    let kill = Process()
+    kill.executableURL = URL(fileURLWithPath: "/usr/bin/killall")
+    kill.arguments = ["ControlCenter"]
+    try? kill.run()
+  }
+
   static func openSettings() {
     NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.ControlCenter-Settings.extension")!)
   }
@@ -129,28 +149,44 @@ struct SetupView: View {
     .buttonStyle(.plain)
   }
 
-  @ViewBuilder private var steps: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      switch model.layout {
-      case .joulesOnly:
-        step(model.iconShown == false,
-             "In System Settings → Control Center, find Battery and turn off Show in Menu Bar.")
-      case .besideApple:
-        step(model.iconShown != false,
-             "In System Settings → Control Center, find Battery and turn on Show in Menu Bar.")
-        step(model.percentShown == true, "Under it, turn on Show Percentage.")
-      }
-      Button("Open Control Center Settings") { AppleBattery.openSettings() }
-      Text("Then ⌘-drag the icons in the menu bar to put Joules! where you want it.")
-        .font(.callout).foregroundStyle(.secondary)
+  private var iconOn: Binding<Bool> {
+    Binding(get: { model.iconShown != false },
+            set: { AppleBattery.setIconShown($0); model.iconShown = $0 })
+  }
+
+  private var percentOn: Binding<Bool> {
+    Binding(get: { model.percentShown == true },
+            set: { AppleBattery.setPercentShown($0); model.percentShown = $0 })
+  }
+
+  /// Whether Apple's icon is already set up the way the chosen layout wants it.
+  private var ready: Bool {
+    switch model.layout {
+    case .joulesOnly: model.iconShown == false
+    case .besideApple: model.iconShown != false && model.percentShown == true
     }
   }
 
-  private func step(_ done: Bool, _ text: String) -> some View {
-    HStack(alignment: .firstTextBaseline, spacing: 8) {
-      Image(systemName: done ? "checkmark.circle.fill" : "circle")
-        .foregroundStyle(done ? Color.green : Color.secondary)
-      Text(text).fixedSize(horizontal: false, vertical: true)
+  @ViewBuilder private var steps: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      HStack {
+        Text("Apple's battery icon").font(.headline)
+        Spacer()
+        Label(ready ? "Set up" : "Needs a change", systemImage: ready ? "checkmark.circle.fill" : "circle.dashed")
+          .font(.callout)
+          .foregroundStyle(ready ? Color.green : Color.secondary)
+      }
+      Toggle("Show it in the menu bar", isOn: iconOn).toggleStyle(.switch)
+      Toggle("Show the percentage inside it", isOn: percentOn).toggleStyle(.switch)
+        .disabled(model.iconShown == false)
+      Text(model.layout == .joulesOnly
+           ? "Turn the icon off: Joules! shows the charge itself."
+           : "Keep the icon on with its percentage: Joules! adds the time next to it.")
+        .font(.callout).foregroundStyle(.secondary)
+      Text("These are the same switches as in Control Center settings. The menu bar blinks once when one changes.")
+        .font(.caption).foregroundStyle(.secondary)
+      Button("Open Control Center settings") { AppleBattery.openSettings() }
+        .buttonStyle(.link).font(.caption)
     }
   }
 }
