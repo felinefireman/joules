@@ -1,123 +1,78 @@
-// Draws Joules!'s app icon as 1-bit pixel art and writes:
+// Draws the app icon and writes:
 //   docs/icon.png             the icon at 1024 px
 //   build/AppIcon.iconset/*   every size iconutil needs (scripts/art.sh turns it into the .icns)
+// A dark tile, like the banner, with a battery whose charge is ThinkPad-style cells.
 import AppKit
 
-// MARK: canvas
+let green = NSColor(calibratedRed: 0.36, green: 0.84, blue: 0.45, alpha: 1)
+let greenDeep = NSColor(calibratedRed: 0.20, green: 0.66, blue: 0.31, alpha: 1)
 
-enum Ink: UInt8 { case clear = 0, black, white }
+func drawIcon(_ s: CGFloat) {
+  let u = s / 1024  // everything below is laid out on a 1024 grid
 
-struct Canvas {
-  let w: Int, h: Int
-  var px: [Ink]
-  init(_ w: Int, _ h: Int, fill: Ink = .clear) { self.w = w; self.h = h; px = Array(repeating: fill, count: w * h) }
+  // tile, with the soft shadow macOS icons sit on
+  let tile = NSRect(x: 100 * u, y: 100 * u, width: 824 * u, height: 824 * u)
+  let shape = NSBezierPath(roundedRect: tile, xRadius: 186 * u, yRadius: 186 * u)
+  NSGraphicsContext.saveGraphicsState()
+  let shadow = NSShadow()
+  shadow.shadowColor = NSColor(white: 0, alpha: 0.35)
+  shadow.shadowBlurRadius = 24 * u
+  shadow.shadowOffset = NSSize(width: 0, height: -10 * u)
+  shadow.set()
+  NSColor.black.setFill()
+  shape.fill()
+  NSGraphicsContext.restoreGraphicsState()
+  NSGradient(colors: [NSColor(calibratedWhite: 0.22, alpha: 1), NSColor(calibratedWhite: 0.08, alpha: 1)])!
+    .draw(in: shape, angle: -90)
+  NSColor(white: 1, alpha: 0.10).setStroke()
+  let rim = NSBezierPath(roundedRect: tile.insetBy(dx: 2 * u, dy: 2 * u), xRadius: 184 * u, yRadius: 184 * u)
+  rim.lineWidth = 4 * u
+  rim.stroke()
 
-  subscript(x: Int, y: Int) -> Ink {
-    get { x >= 0 && y >= 0 && x < w && y < h ? px[y * w + x] : .clear }
-    set { if x >= 0 && y >= 0 && x < w && y < h { px[y * w + x] = newValue } }
-  }
-  mutating func rect(_ x: Int, _ y: Int, _ rw: Int, _ rh: Int, _ ink: Ink) {
-    for j in y..<(y + rh) { for i in x..<(x + rw) { self[i, j] = ink } }
-  }
-  mutating func frame(_ x: Int, _ y: Int, _ rw: Int, _ rh: Int) {
-    rect(x, y, rw, 1, .black); rect(x, y + rh - 1, rw, 1, .black)
-    rect(x, y, 1, rh, .black); rect(x + rw - 1, y, 1, rh, .black)
-  }
-  /// The classic 50% grey desktop pattern.
-  mutating func dither(_ x: Int, _ y: Int, _ rw: Int, _ rh: Int) {
-    for j in y..<(y + rh) { for i in x..<(x + rw) { self[i, j] = (i + j) % 2 == 0 ? .black : .white } }
-  }
-  /// Stamps a sprite; "#" is black, "." white, anything else leaves the pixel alone.
-  /// xor: black pixels flip what is underneath (how the bolt shows on both the fill and the empty part).
-  mutating func stamp(_ rows: [String], _ x: Int, _ y: Int, scale: Int = 1, xor: Bool = false) {
-    for (j, row) in rows.enumerated() {
-      for (i, c) in row.enumerated() {
-        for sy in 0..<scale { for sx in 0..<scale {
-          let (px, py) = (x + i * scale + sx, y + j * scale + sy)
-          if xor { if c == "#" { self[px, py] = self[px, py] == .black ? .white : .black } }
-          else if c == "#" { self[px, py] = .black } else if c == "." { self[px, py] = .white }
-        } }
-      }
+  // battery outline and nub
+  let body = NSRect(x: 214 * u, y: 352 * u, width: 548 * u, height: 320 * u)
+  let outline = NSBezierPath(roundedRect: body, xRadius: 74 * u, yRadius: 74 * u)
+  outline.lineWidth = 34 * u
+  NSColor.white.setStroke()
+  outline.stroke()
+  NSColor.white.setFill()
+  NSBezierPath(roundedRect: NSRect(x: body.maxX + 30 * u, y: body.midY - 62 * u, width: 40 * u, height: 124 * u),
+               xRadius: 20 * u, yRadius: 20 * u).fill()
+
+  // the charge: five cells, the last one half-lit
+  let inner = body.insetBy(dx: 52 * u, dy: 52 * u)
+  let cells = 5, gap: CGFloat = 20 * u
+  let w = (inner.width - gap * CGFloat(cells - 1)) / CGFloat(cells)
+  for i in 0..<cells {
+    let r = NSRect(x: inner.minX + CGFloat(i) * (w + gap), y: inner.minY, width: w, height: inner.height)
+    let cell = NSBezierPath(roundedRect: r, xRadius: 22 * u, yRadius: 22 * u)
+    if i < cells - 1 {
+      NSGradient(colors: [green, greenDeep])!.draw(in: cell, angle: -90)
+    } else {
+      green.withAlphaComponent(0.28).setFill()
+      cell.fill()
     }
   }
 }
 
-// MARK: the battery
-
-/// 30x16: rounded body, nub, black fill up to `level` (0...1), and a lightning bolt in the empty part.
-func battery(level: Double, bolt: Bool) -> Canvas {
-  var c = Canvas(30, 16)
-  c.rect(1, 2, 25, 12, .white); c.rect(2, 1, 23, 14, .white)
-  c.rect(2, 0, 23, 1, .black); c.rect(2, 15, 23, 1, .black)
-  c.rect(0, 2, 1, 12, .black); c.rect(26, 2, 1, 12, .black)
-  c[1, 1] = .black; c[25, 1] = .black; c[1, 14] = .black; c[25, 14] = .black
-  c.rect(27, 5, 2, 6, .black); c.rect(29, 6, 1, 4, .black)
-  c.rect(3, 3, max(1, Int((21 * level).rounded())), 10, .black)
-  if bolt {
-    c.stamp([
-      ".....###",
-      "....###.",
-      "...###..",
-      "..###...",
-      ".#######",
-      "#######.",
-      "...###..",
-      "..###...",
-      ".###....",
-      ".##.....",
-    ], 15, 3)
-  }
-  return c
-}
-
-extension Canvas {
-  /// Back to sprite rows, so a canvas can be stamped into another one.
-  func rows() -> [String] {
-    (0..<h).map { y in String((0..<w).map { x in self[x, y] == .black ? "#" : self[x, y] == .white ? "." : " " }) }
-  }
-}
-
-// MARK: icon: the battery on a Platinum-grey tile
-
-func iconImage(size: Int) -> NSImage {
-  NSImage(size: NSSize(width: size, height: size), flipped: true) { r in
-    let s = CGFloat(size)
-    let tile = NSRect(x: s * 0.1, y: s * 0.1, width: s * 0.8, height: s * 0.8)
-    let path = NSBezierPath(roundedRect: tile, xRadius: s * 0.18, yRadius: s * 0.18)
-    NSColor(calibratedRed: 0.87, green: 0.86, blue: 0.83, alpha: 1).setFill(); path.fill()
-    NSColor.black.setStroke(); path.lineWidth = max(1, s * 0.012); path.stroke()
-    let b = battery(level: 0.43, bolt: true)
-    let cell = floor(s * 0.62 / CGFloat(b.w))
-    let ox = (s - cell * CGFloat(b.w)) / 2, oy = (s - cell * CGFloat(b.h)) / 2
-    for y in 0..<b.h { for x in 0..<b.w where b[x, y] != .clear {
-      (b[x, y] == .black ? NSColor.black : NSColor.white).setFill()
-      NSRect(x: ox + CGFloat(x) * cell, y: oy + CGFloat(y) * cell, width: cell, height: cell).fill()
-    } }
-    return true
-  }
-}
-
-// MARK: output
-
-func png(_ img: NSImage, size: Int) -> Data {
+func png(size: Int) -> Data {
   let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: size, pixelsHigh: size, bitsPerSample: 8, samplesPerPixel: 4,
                              hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
   NSGraphicsContext.saveGraphicsState()
   NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
-  NSGraphicsContext.current?.imageInterpolation = .none
-  img.draw(in: NSRect(x: 0, y: 0, width: size, height: size))
+  drawIcon(CGFloat(size))
   NSGraphicsContext.restoreGraphicsState()
   return rep.representation(using: .png, properties: [:])!
 }
 
 let fm = FileManager.default
 try fm.createDirectory(atPath: "docs", withIntermediateDirectories: true)
-try png(iconImage(size: 1024), size: 1024).write(to: URL(fileURLWithPath: "docs/icon.png"))
+try png(size: 1024).write(to: URL(fileURLWithPath: "docs/icon.png"))
 let set = "build/AppIcon.iconset"
 try? fm.removeItem(atPath: set)
 try fm.createDirectory(atPath: set, withIntermediateDirectories: true)
 for base in [16, 32, 128, 256, 512] {
-  try png(iconImage(size: base), size: base).write(to: URL(fileURLWithPath: "\(set)/icon_\(base)x\(base).png"))
-  try png(iconImage(size: base * 2), size: base * 2).write(to: URL(fileURLWithPath: "\(set)/icon_\(base)x\(base)@2x.png"))
+  try png(size: base).write(to: URL(fileURLWithPath: "\(set)/icon_\(base)x\(base).png"))
+  try png(size: base * 2).write(to: URL(fileURLWithPath: "\(set)/icon_\(base)x\(base)@2x.png"))
 }
 print("wrote docs/icon.png, \(set)")
