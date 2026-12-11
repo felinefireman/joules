@@ -9,6 +9,7 @@ enum Key {
   static let alertFull = "alertFull"
   static let range = "rangeHours"
   static let setupDone = "setupDone"
+  static let autoUpdate = "autoUpdate"
 
   static let defaults: [String: Any] = [
     display: Display.all.rawValue,
@@ -18,6 +19,7 @@ enum Key {
     alertCritical: 10,
     alertFull: false,
     range: 6,
+    autoUpdate: true,
   ]
 }
 

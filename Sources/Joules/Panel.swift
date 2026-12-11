@@ -20,7 +20,9 @@ struct Panel: View {
   @AppStorage(Key.alertCritical) private var alertCritical = 10
   @AppStorage(Key.alertFull) private var alertFull = false
   @AppStorage(Key.range) private var rangeHours = 6
+  @AppStorage(Key.autoUpdate) private var autoUpdate = true
   @ObservedObject var ui: PanelState
+  @ObservedObject var updater = Updater.shared
 
   private var s: Snapshot { monitor.now }
 
@@ -33,6 +35,16 @@ struct Panel: View {
         details
         Divider()
         history
+      }
+      if let r = updater.available {
+        HStack {
+          Text("Joules! \(r.version) is out.").font(.callout)
+          Spacer()
+          Button("Release notes") { NSWorkspace.shared.open(r.page) }.buttonStyle(.link).font(.callout)
+          Button(updater.busy ? "Updating…" : "Update") { updater.install() }.disabled(updater.busy)
+        }
+        .padding(10)
+        .background(RoundedRectangle(cornerRadius: 8).fill(Color.accentColor.opacity(0.12)))
       }
       Divider()
       DisclosureGroup("Settings", isExpanded: $ui.showSettings) { settings.padding(.top, 8) }
@@ -181,6 +193,15 @@ struct Panel: View {
           if on { try? SMAppService.mainApp.register() } else { try? SMAppService.mainApp.unregister() }
           ui.openAtLogin = SMAppService.mainApp.status == .enabled
         }))
+      Toggle("Check for updates on GitHub", isOn: $autoUpdate)
+        .onChange(of: autoUpdate) { _, on in if on { updater.check(quiet: true) } }
+      HStack {
+        Text("Version \(updater.current)").foregroundStyle(.secondary)
+        Button("Check now") { updater.check() }.buttonStyle(.link).disabled(updater.busy)
+      }
+      if let status = updater.status {
+        Text(status).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+      }
     }
     .font(.callout)
   }

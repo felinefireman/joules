@@ -39,6 +39,7 @@ enum Main {
     }
     if UserDefaults.standard.bool(forKey: Key.alertsOn) { Alerts.requestPermission() }
     if !UserDefaults.standard.bool(forKey: Key.setupDone) { SetupWindow.shared.show() }
+    Updater.shared.start()
   }
 
   private func render() {
