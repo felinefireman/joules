@@ -1,0 +1,24 @@
+name: Release
+
+# Push a tag like v1.8 and this builds the universal app, zips it and publishes the release.
+# The release notes come from the tag's message (git tag -a v1.8 -m "...").
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: VERSION="${GITHUB_REF_NAME#v}" ./scripts/build.sh dist
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" build/Joules.zip \
+            --title "Joules! ${GITHUB_REF_NAME#v}" --notes-from-tag
