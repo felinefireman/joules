@@ -1,35 +1,56 @@
-![Joules! in a System 7 menu bar](docs/banner.png)
+![Joules!: Mac OS X's battery time meets the ThinkPad power gauge](docs/banner.png)
 
 # Joules!
 
-A battery meter for the macOS menu bar. It shows how long you have left on battery, or how long
-until it's full while charging, right next to the battery icon. Mac OS X used to do this until
-Sierra dropped it.
+A battery meter for the macOS menu bar that takes the best of two old favorites: the time left
+that Mac OS X showed next to its battery icon (until Sierra dropped it), and the detail ThinkPad's
+Power Manager gave you: watts going in or out, how worn the battery is, cycle count, and a graph of
+the last few hours.
 
-Click it and you get what ThinkPad's old Power Manager showed: watts going in or out, how worn the
-battery is, cycle count, and a graph of the last few hours.
-
-It only reads the battery. No Dock icon, no network access, no helper, no admin password, and it
-never touches how your Mac charges.
+It only reads the battery. No Dock icon, no helper, no admin password, and it never touches how
+your Mac charges.
 
 ## Install
 
-Needs macOS 14 or later and the Command Line Tools (`xcode-select --install`). You don't need Xcode.
+Download `Joules.zip` from the [latest release](https://github.com/felinefireman/joules/releases/latest),
+unzip it, and drag `Joules.app` into Applications. It runs on macOS 14 or later, on Apple Silicon and Intel.
 
-```sh
-git clone https://github.com/felinefireman/joules.git
-cd joules
-./scripts/build.sh install
-```
+Joules! isn't notarized by Apple (that takes a paid developer account), so the first time you open
+it macOS will say it can't verify the developer. Pick one:
 
-That builds `Joules.app`, copies it to `/Applications` and starts it. Turn on "Open at login" in its
-settings. If it doesn't show up, your menu bar is probably full: allow it under
-System Settings → Menu Bar and ⌘-drag it next to the battery icon.
+- **Open Anyway:** try to open it once, then go to System Settings → Privacy & Security, scroll down
+  to the message about Joules!, and click Open Anyway.
+- **Terminal:** remove the download quarantine, then open it normally:
+  ```sh
+  xattr -dr com.apple.quarantine /Applications/Joules.app
+  ```
+- **Build it yourself:** the build script signs it on your Mac, so macOS doesn't ask. You need the
+  Command Line Tools (`xcode-select --install`), not Xcode:
+  ```sh
+  git clone https://github.com/felinefireman/joules.git
+  cd joules
+  ./scripts/build.sh install
+  ```
+
+You only do this once. Updates install themselves (see below) and open without asking.
+
+## Setup
+
+The first time it opens, Joules! asks how to share the menu bar with Apple's own battery icon:
+
+- **Joules! does it all:** the gauge, percentage and time come from Joules!, and Apple's icon is
+  switched off so you don't see two batteries.
+- **Time next to Apple's icon:** Apple's icon shows the charge with the percentage inside it, and
+  Joules! adds the time beside it.
+
+The setup window has the switches for Apple's icon (shown or hidden, percentage on or off), so you
+don't have to dig through System Settings. They're the same settings as in Control Center; the menu bar
+blinks once when one changes. To run setup again, click Joules! and open Settings.
 
 ## The menu bar
 
-By default you get the gauge and the time. You can switch to time only, gauge only, or gauge and
-percentage, and have the time read `2:41 left`, `(2:41)` like the old days, or just `2:41`.
+Pick what shows: gauge, percentage and time, or any part of that. The time can read `2:41 left`,
+`(2:41)` like the old days, or just `2:41`.
 
 The gauge gets a bolt while charging and a plug when it's plugged in but not charging (full, or
 Optimized Battery Charging holding it at 80%). It turns red below your low-battery level.
@@ -49,6 +70,13 @@ you'll see `–:––`.
 
 It can also notify you at a low and a critical level (20% and 10% to start), and when charging stops.
 
+## Updates
+
+Joules! checks this repo's latest release when it starts and every six hours. When there's a new
+one, the popover tells you, and Update downloads it, checks it against the SHA-256 GitHub lists for
+the file, replaces the app and restarts it. That request to GitHub is the only network traffic
+Joules! makes, and you can turn it off in Settings.
+
 ## How it works
 
 The time and charge come from IOKit's power sources API, so it's the same estimate macOS uses.
@@ -59,8 +87,8 @@ It doesn't poll while the popover is closed. It waits for macOS's power-change n
 checks once a minute in case one is missed. History is a small JSON file in
 `~/Library/Application Support/Joules`: one point a minute, the last 24 hours.
 
-The icon and the banner above are drawn pixel by pixel in `scripts/art.swift`.
-`scripts/art.sh` regenerates them.
+`scripts/art.sh` redraws the banner (with the app's own gauge code) and the icon. Releases are
+built by `.github/workflows/release.yml` when a `v*` tag is pushed.
 
 ## License
 
