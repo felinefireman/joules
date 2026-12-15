@@ -59,13 +59,15 @@ enum Main {
     button.image = display == .time ? nil
       : Gauge.image(percent: s.percent, charging: s.state == .charging, plugged: s.onAC, low: low)
 
+    let full = s.state == .charged
+    let percent = full ? "Fully charged" : "\(s.percent)%"
     let text: String?
     switch display {
-    case .all: text = "\(s.percent)%" + (Format.menuText(s, style).map { " " + $0 } ?? "")
-    case .time: text = Format.menuText(s, style) ?? "\(s.percent)%"  // never empty, so it stays clickable
-    case .gaugeTime: text = Format.menuText(s, style)
+    case .all: text = full ? percent : percent + (Format.menuText(s, style).map { " " + $0 } ?? "")
+    case .time: text = Format.menuText(s, style) ?? percent  // never empty, so it stays clickable
+    case .gaugeTime: text = full ? percent : Format.menuText(s, style)
     case .gauge: text = nil
-    case .gaugePercent: text = "\(s.percent)%"
+    case .gaugePercent: text = percent
     }
     button.attributedTitle = title(text.map { button.image == nil ? $0 : " " + $0 } ?? "")
     button.toolTip = "\(Format.headline(s)) · \(s.percent)%"

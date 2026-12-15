@@ -74,7 +74,7 @@ enum Format {
     switch s.state {
     case .discharging: s.minutesToEmpty.map { "\(hm($0)) left" } ?? "Estimating…"
     case .charging: s.minutesToFull.map { "\(hm($0)) to full" } ?? "Estimating…"
-    case .charged: "Charged"
+    case .charged: "Fully charged"
     case .notCharging: "Not charging"
     case .none: "No battery"
     }
